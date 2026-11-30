@@ -3723,6 +3723,14 @@ var (
 			Generate:    Generate{React: true},
 			Expression:  "false",
 		},
+		{
+			Name:        "alerting.configSizeLimit",
+			Description: "Rejects Alertmanager configuration writes whose estimated payload exceeds the remote Alertmanager's configuration size limit",
+			Stage:       FeatureStageExperimental,
+			Owner:       grafanaAlertingSquad,
+			Expression:  "false",
+			Generate:    Generate{Go: true},
+		},
 
 		// tl;dr: name your new flag `component.featureName`, specify Go and/or React generation targets, and use with OpenFeature!
 		//
