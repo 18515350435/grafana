@@ -296,7 +296,7 @@ func (c *ControllerConfig) Clients() (resources.ClientFactory, error) {
 		Host:    aggregatedServerURL,
 		WrapTransport: clientauth.NewTokenExchangeTransportWrapper(
 			tokenExchangeClient,
-			clientauth.NewRequestGroupAudienceProvider(setting.ExtJWTAccessTokenExpectAudience),
+			clientauth.NewRequestGroupAudienceProvider(setting.RouterDiscoveryAudience),
 			clientauth.NewStaticNamespaceProvider(clientauth.WildcardNamespace),
 		),
 		Transport: &http.Transport{
@@ -310,7 +310,7 @@ func (c *ControllerConfig) Clients() (resources.ClientFactory, error) {
 
 	c.manifestWatcher, err = resources.NewRemoteManifestWatcher(supportedResourceProvider, c.Registry(), resource.ManifestWatcherConfig{
 		DiscoveryURL:      aggregatedServerURL,
-		DiscoveryAudience: setting.ExtJWTAccessTokenExpectAudience,
+		DiscoveryAudience: setting.RouterDiscoveryAudience,
 		Exchanger:         tokenExchangeClient,
 		TLS:               &tlsConfig,
 		PollInterval:      time.Minute,
