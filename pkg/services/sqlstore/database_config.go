@@ -38,6 +38,7 @@ type DatabaseConfig struct {
 	CacheMode                   string
 	WALEnabled                  bool
 	UrlQueryParams              map[string][]string
+	DSNParams                   string
 	SkipMigrations              bool
 	EnsureDefaultOrgAndUser     bool
 	MigrationLock               bool
@@ -105,16 +106,9 @@ func (dbCfg *DatabaseConfig) readConfig(cfg *setting.Cfg) error {
 
 	// dsn_params lets driver options (e.g. MySQL interpolateParams) be set
 	// without switching to the url form, which needs the password in the URL.
-	dsnParams, err := url.ParseQuery(sec.Key("dsn_params").String())
-	if err != nil {
-		return fmt.Errorf("parsing dsn_params: %w", err)
-	}
-	if len(dsnParams) > 0 && dbCfg.UrlQueryParams == nil {
-		dbCfg.UrlQueryParams = map[string][]string{}
-	}
-	for k, vs := range dsnParams {
-		dbCfg.UrlQueryParams[k] = append(dbCfg.UrlQueryParams[k], vs...)
-	}
+	// It is appended verbatim in the driver's own syntax: decoding and
+	// re-encoding is not safe because each driver unescapes only some params.
+	dbCfg.DSNParams = strings.TrimSpace(sec.Key("dsn_params").String())
 
 	dbCfg.MaxOpenConn = sec.Key("max_open_conn").MustInt(0)
 	dbCfg.MaxIdleConn = sec.Key("max_idle_conn").MustInt(2)
@@ -226,6 +220,14 @@ func (dbCfg *DatabaseConfig) buildConnectionString(cfg *setting.Cfg, features fe
 		cnnstr += buildExtraConnectionString('&', dbCfg.UrlQueryParams)
 	default:
 		return fmt.Errorf("unknown database type: %s", dbCfg.Type)
+	}
+
+	if dbCfg.DSNParams != "" {
+		sep := "&"
+		if dbCfg.Type == migrator.Postgres {
+			sep = " "
+		}
+		cnnstr += sep + dbCfg.DSNParams
 	}
 
 	dbCfg.ConnectionString = cnnstr

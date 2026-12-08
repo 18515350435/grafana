@@ -2,10 +2,10 @@ package sqlstore
 
 import (
 	"errors"
-	"fmt"
 	"net/url"
 	"testing"
 
+	"github.com/go-sql-driver/mysql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -112,13 +112,6 @@ var databaseConfigTestCases = []databaseConfigTest{
 		dbHost:     "1.2.3.4:5678",
 		dsnParams:  "binary_parameters=yes",
 		expConnStr: "user='' host=1.2.3.4 port=5678 dbname=test_db sslmode='' sslcert='' sslkey='' sslrootcert='' binary_parameters=yes",
-	},
-	{
-		name:      "Invalid dsn_params",
-		dbType:    "mysql",
-		dbHost:    "1.2.3.4:5678",
-		dsnParams: "interpolateParams=%zz",
-		err:       fmt.Errorf("parsing dsn_params: %w", url.EscapeError("%zz")),
 	},
 	{
 		name:  "Invalid database URL",
@@ -242,6 +235,26 @@ func TestBuildConnectionStringPostgres(t *testing.T) {
 			err := tc.dbCfg.buildConnectionString(&setting.Cfg{}, nil)
 			assert.NoError(t, err)
 			assert.Equal(t, tc.expectedConnStr, tc.dbCfg.ConnectionString)
+		})
+	}
+}
+
+func TestDSNParamsReachTheMySQLDriver(t *testing.T) {
+	for name, tc := range map[string]databaseConfigTest{
+		"separate keys": {dbType: "mysql", dbHost: "1.2.3.4:5678"},
+		"url":           {dbURL: "mysql://grafana:secret@1.2.3.4:5678/test_db"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.dsnParams = "loc=Europe%2FBerlin&interpolateParams=true"
+			dbCfg, err := NewDatabaseConfig(makeDatabaseTestConfig(t, tc), nil)
+			require.NoError(t, err)
+
+			parsed, err := mysql.ParseDSN(dbCfg.ConnectionString)
+			require.NoError(t, err)
+			assert.Equal(t, "test_db", parsed.DBName)
+			assert.Equal(t, "Europe/Berlin", parsed.Loc.String())
+			assert.True(t, parsed.InterpolateParams)
+			assert.Equal(t, "ANSI_QUOTES", parsed.Params["sql_mode"])
 		})
 	}
 }
